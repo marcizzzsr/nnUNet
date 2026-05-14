@@ -23,6 +23,7 @@ from batchgenerators.utilities.file_and_folder_operations import *
 from tqdm import tqdm
 
 import nnunetv2
+from nnunetv2.dataset_adapters.find_adapter import resolve_adapter
 from nnunetv2.paths import nnUNet_preprocessed, nnUNet_raw
 from nnunetv2.preprocessing.cropping.cropping import crop_to_nonzero
 from nnunetv2.preprocessing.resampling.default_resampling import compute_new_shape
@@ -30,7 +31,6 @@ from nnunetv2.training.dataloading.nnunet_dataset import nnUNetDatasetBlosc2
 from nnunetv2.utilities.dataset_name_id_conversion import maybe_convert_to_dataset_name
 from nnunetv2.utilities.find_class_by_name import recursive_find_python_class
 from nnunetv2.utilities.plans_handling.plans_handler import PlansManager, ConfigurationManager
-from nnunetv2.utilities.utils import get_filenames_of_train_images_and_targets
 
 
 class DefaultPreprocessor(object):
@@ -413,7 +413,8 @@ class DefaultPreprocessor(object):
 
         maybe_mkdir_p(output_directory)
 
-        dataset = get_filenames_of_train_images_and_targets(join(nnUNet_raw, dataset_name), dataset_json)
+        adapter = resolve_adapter(join(nnUNet_raw, dataset_name))
+        dataset = adapter.get_cases()
 
         # identifiers = [os.path.basename(i[:-len(dataset_json['file_ending'])]) for i in seg_fnames]
         # output_filenames_truncated = [join(output_directory, i) for i in identifiers]

@@ -14,11 +14,11 @@ from nnunetv2.imageio.reader_writer_registry import determine_reader_writer_from
 from nnunetv2.paths import nnUNet_raw, nnUNet_preprocessed
 from nnunetv2.preprocessing.normalization.map_channel_name_to_normalization import get_normalization_scheme
 from nnunetv2.preprocessing.resampling.default_resampling import resample_data_or_seg_to_shape, compute_new_shape
+from nnunetv2.dataset_adapters.find_adapter import resolve_adapter
 from nnunetv2.utilities.dataset_name_id_conversion import maybe_convert_to_dataset_name
 from nnunetv2.utilities.default_n_proc_DA import get_allowed_n_proc_DA
 from nnunetv2.utilities.get_network_from_plans import get_network_from_plans
 from nnunetv2.utilities.json_export import recursive_fix_for_json_export
-from nnunetv2.utilities.utils import get_filenames_of_train_images_and_targets
 
 
 class ExperimentPlanner(object):
@@ -40,8 +40,9 @@ class ExperimentPlanner(object):
         self.suppress_transpose = suppress_transpose
         self.raw_dataset_folder = join(nnUNet_raw, self.dataset_name)
         preprocessed_folder = join(nnUNet_preprocessed, self.dataset_name)
-        self.dataset_json = load_json(join(self.raw_dataset_folder, "dataset.json"))
-        self.dataset = get_filenames_of_train_images_and_targets(self.raw_dataset_folder, self.dataset_json)
+        self.adapter = resolve_adapter(self.raw_dataset_folder)
+        self.dataset_json = self.adapter.get_dataset_json()
+        self.dataset = self.adapter.get_cases()
 
         # load dataset fingerprint
         if not isfile(join(preprocessed_folder, "dataset_fingerprint.json")):
@@ -541,9 +542,9 @@ class ExperimentPlanner(object):
 
         # instead of writing all that into the plans we just copy the original file. More files, but less crowded
         # per file.
-        shutil.copy(
-            join(self.raw_dataset_folder, "dataset.json"), join(nnUNet_preprocessed, self.dataset_name, "dataset.json")
-        )
+        # Save the adapter-provided dataset_json (which may differ from the minimal on-disk file
+        # when a custom DatasetAdapter is used).
+        save_json(self.dataset_json, join(nnUNet_preprocessed, self.dataset_name, "dataset.json"), sort_keys=False)
 
         # json is ###. I hate it... "Object of type int64 is not JSON serializable"
         plans = {

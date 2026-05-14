@@ -19,11 +19,13 @@ import numpy as np
 import pandas as pd
 from batchgenerators.utilities.file_and_folder_operations import *
 
+from nnunetv2.dataset_adapters.base_adapter import DatasetAdapter
+from nnunetv2.dataset_adapters.default_adapter import DefaultDatasetAdapter
+from nnunetv2.dataset_adapters.find_adapter import resolve_adapter
 from nnunetv2.imageio.base_reader_writer import BaseReaderWriter
 from nnunetv2.imageio.reader_writer_registry import determine_reader_writer_from_dataset_json
 from nnunetv2.paths import nnUNet_raw
 from nnunetv2.utilities.label_handling.label_handling import LabelManager
-from nnunetv2.utilities.utils import get_filenames_of_train_images_and_targets
 
 
 def verify_labels(label_file: str, readerclass: Type[BaseReaderWriter], expected_labels: List[int]) -> bool:
@@ -149,9 +151,21 @@ def verify_dataset_integrity(folder: str, num_processes: int = 8) -> None:
     assert isfile(join(folder, "dataset.json")), f"There needs to be a dataset.json file in folder, folder={folder}"
     dataset_json = load_json(join(folder, "dataset.json"))
 
-    if "dataset" not in dataset_json.keys():
-        assert isdir(join(folder, "imagesTr")), f"There needs to be a imagesTr subfolder in folder, folder={folder}"
-        assert isdir(join(folder, "labelsTr")), f"There needs to be a labelsTr subfolder in folder, folder={folder}"
+    adapter = resolve_adapter(folder, dataset_json)
+    is_custom_adapter = not isinstance(adapter, DefaultDatasetAdapter)
+
+    # When a custom adapter is used, get metadata from it; otherwise validate
+    # the on-disk json has all required keys and fall back to legacy checks.
+    if is_custom_adapter:
+        dataset_json = adapter.get_dataset_json()
+        # Run adapter-specific integrity checks
+        warnings = adapter.verify_integrity()
+        for w in warnings:
+            print(f"WARNING (adapter): {w}")
+    else:
+        if "dataset" not in dataset_json.keys():
+            assert isdir(join(folder, "imagesTr")), f"There needs to be a imagesTr subfolder in folder, folder={folder}"
+            assert isdir(join(folder, "labelsTr")), f"There needs to be a labelsTr subfolder in folder, folder={folder}"
 
     # make sure all required keys are there
     dataset_keys = list(dataset_json.keys())
@@ -176,7 +190,7 @@ def verify_dataset_integrity(folder: str, num_processes: int = 8) -> None:
     )
     file_ending = dataset_json["file_ending"]
 
-    dataset = get_filenames_of_train_images_and_targets(folder, dataset_json)
+    dataset = adapter.get_cases()
 
     # check if the right number of training cases is present
     assert len(dataset) == expected_num_training, (
@@ -185,8 +199,8 @@ def verify_dataset_integrity(folder: str, num_processes: int = 8) -> None:
     )
 
     # check if corresponding labels are present
-    if "dataset" in dataset_json.keys():
-        # just check if everything is there
+    if is_custom_adapter or "dataset" in dataset_json.keys():
+        # custom adapter or explicit dataset key: just check if all referenced files exist
         ok = True
         missing_images = []
         missing_labels = []

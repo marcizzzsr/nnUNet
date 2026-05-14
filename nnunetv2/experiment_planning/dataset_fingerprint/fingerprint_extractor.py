@@ -7,12 +7,12 @@ import numpy as np
 from batchgenerators.utilities.file_and_folder_operations import load_json, join, save_json, isfile, maybe_mkdir_p
 from tqdm import tqdm
 
+from nnunetv2.dataset_adapters.find_adapter import resolve_adapter
 from nnunetv2.imageio.base_reader_writer import BaseReaderWriter
 from nnunetv2.imageio.reader_writer_registry import determine_reader_writer_from_dataset_json
 from nnunetv2.paths import nnUNet_raw, nnUNet_preprocessed
 from nnunetv2.preprocessing.cropping.cropping import crop_to_nonzero
 from nnunetv2.utilities.dataset_name_id_conversion import maybe_convert_to_dataset_name
-from nnunetv2.utilities.utils import get_filenames_of_train_images_and_targets
 
 
 class DatasetFingerprintExtractor(object):
@@ -31,8 +31,9 @@ class DatasetFingerprintExtractor(object):
         self.dataset_name = dataset_name
         self.input_folder = join(nnUNet_raw, dataset_name)
         self.num_processes = num_processes
-        self.dataset_json = load_json(join(self.input_folder, "dataset.json"))
-        self.dataset = get_filenames_of_train_images_and_targets(self.input_folder, self.dataset_json)
+        self.adapter = resolve_adapter(self.input_folder)
+        self.dataset_json = self.adapter.get_dataset_json()
+        self.dataset = self.adapter.get_cases()
 
         # We don't want to use all foreground voxels because that can accumulate a lot of data (out of memory). It is
         # also not critically important to get all pixels as long as there are enough. Let's use 10e7 voxels in total

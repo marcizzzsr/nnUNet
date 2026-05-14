@@ -8,6 +8,7 @@ from nnunetv2.experiment_planning.dataset_fingerprint.fingerprint_extractor impo
 from nnunetv2.experiment_planning.experiment_planners.default_experiment_planner import ExperimentPlanner
 from nnunetv2.experiment_planning.verify_dataset_integrity import verify_dataset_integrity
 from nnunetv2.paths import nnUNet_raw, nnUNet_preprocessed
+from nnunetv2.dataset_adapters.find_adapter import resolve_adapter
 from nnunetv2.utilities.dataset_name_id_conversion import convert_id_to_dataset_name
 from nnunetv2.utilities.find_class_by_name import recursive_find_python_class
 from nnunetv2.utilities.plans_handling.plans_handler import PlansManager
@@ -173,8 +174,9 @@ def preprocess_dataset(
     from distutils.file_util import copy_file
 
     maybe_mkdir_p(join(nnUNet_preprocessed, dataset_name, "gt_segmentations"))
-    dataset_json = load_json(join(nnUNet_raw, dataset_name, "dataset.json"))
-    dataset = get_filenames_of_train_images_and_targets(join(nnUNet_raw, dataset_name), dataset_json)
+    adapter = resolve_adapter(join(nnUNet_raw, dataset_name))
+    dataset_json = adapter.get_dataset_json()
+    dataset = adapter.get_cases()
     # only copy files that are newer than the ones already present
     for k in dataset:
         copy_file(
