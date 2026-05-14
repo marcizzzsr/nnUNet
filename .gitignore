@@ -118,3 +118,16 @@ ENV/
 
 CLAUDE.md
 AGENTS.md
+
+
+
+# code-tunnel stuff
+**/servers
+.code-tunnel-config.yaml
+code_tunnel.json
+token.json
+tunnel-stable.lock
+**/.overlays
+
+# cluster
+**/jobs
